@@ -1,1 +1,51 @@
 
+name: Convert MP3 URL to WAV
+
+on:
+  workflow_dispatch:
+    inputs:
+      mp3_url:
+        description: "URL file MP3 yang akan dikonversi ke WAV"
+        required: true
+        type: string
+      sample_rate:
+        description: "Sample rate WAV dalam Hz (contoh: 44100 atau 16000)"
+        required: false
+        default: "44100"
+        type: string
+      channels:
+        description: "Jumlah channel (1 = mono, 2 = stereo)"
+        required: false
+        default: "2"
+        type: string
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download MP3 file
+        env:
+          MP3_URL: ${{ inputs.mp3_url }}
+        run: |
+          mkdir -p audio_out
+          curl -fL --retry 3 --max-time 120 "$MP3_URL" -o input.mp3
+          file input.mp3
+
+      - name: Convert MP3 to WAV
+        env:
+          SAMPLE_RATE: ${{ inputs.sample_rate }}
+          CHANNELS: ${{ inputs.channels }}
+        run: |
+          ffmpeg -y -i input.mp3 -acodec pcm_s16le -ar "$SAMPLE_RATE" -ac "$CHANNELS" audio_out/output.wav
+          ls -lh audio_out/output.wav
+
+      - name: Upload WAV artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-wav
+          path: audio_out/output.wav
+          retention-days: 7
